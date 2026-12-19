@@ -1,0 +1,16 @@
+{
+  "name": "My music",
+  "short_name": "My music",
+  "description": "Plays music files saved on this phone, with playlists, shuffle and repeat.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#134e5e",
+  "theme_color": "#134e5e",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
