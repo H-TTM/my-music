@@ -164,7 +164,8 @@ const I={
   rep:'M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z',
   trash:'M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z',
   edit:'M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z',
-  queue:'M4 10h12v2H4zm0-4h12v2H4zm0 8h8v2H4zm10 0v6l5-3z'
+  queue:'M4 10h12v2H4zm0-4h12v2H4zm0 8h8v2H4zm10 0v6l5-3z',
+  swap:'M16 17.01V10h-2v7.01h-3L15 21l4-3.99h-3zM9 3 5 6.99h3V14h2V6.99h3L9 3z'
 };
 const ic=n=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${I[n]}"/></svg>`;
 document.querySelectorAll('[data-ic]').forEach(b=>b.insertAdjacentHTML('afterbegin',ic(b.dataset.ic)));
@@ -285,7 +286,7 @@ function songMenu(id,i,fromNp){
     if(i<(curList()?.ids.length||0)-1)acts.push({l:'Move down',i:'down',f:()=>moveIn(i,1)});
     acts.push({l:'Remove from playlist',i:'trash',f:()=>{curList().ids.splice(i,1);saveLists();render()}});
   }
-  acts.push({l:'Edit title and artist',i:'edit',f:()=>editTrack(id)},{l:'Delete from this app',i:'trash',d:1,f:()=>confirmDel(id)});
+  acts.push({l:'Swap title and artist',i:'swap',f:()=>swapTrack(id)},{l:'Edit title and artist',i:'edit',f:()=>editTrack(id)},{l:'Delete from this app',i:'trash',d:1,f:()=>confirmDel(id)});
   sheet(t.title,acts);
 }
 function mkList(name){const p={id:uid(),name,ids:[]};lists.push(p);saveLists();return p}
@@ -321,6 +322,15 @@ function editTrack(id){
   openVeil();
   $('edC').onclick=closeSheet;
   $('edF').onsubmit=e=>{e.preventDefault();const ti=$('edT').value.trim();if(!ti)return;t.title=ti;t.artist=$('edA').value.trim();if(db)tx('tracks','readwrite',s=>s.put(t)).catch(()=>{});closeSheet();index();render();if(curT()===t)showNow()};
+}
+function swapOne(t){[t.title,t.artist]=[t.artist,t.title];if(db)tx('tracks','readwrite',s=>s.put(t)).catch(()=>{})}
+function swapTrack(id){
+  const t=byId.get(id);if(!t)return;
+  if(!t.artist)return toast('This song has no artist to swap with');
+  const old=t.title.toLowerCase();swapOne(t);
+  const others=tracks.filter(x=>x!==t&&x.artist&&x.title.toLowerCase()===old);
+  index();render();if(curT()&&others.concat(t).includes(curT()))showNow();
+  if(others.length)sheet('Fix the others too?',[{l:`Swap ${plural(others.length,'more song')}`,i:'swap',f:()=>{others.forEach(swapOne);index();render();if(curT())showNow();toast(`Fixed ${plural(others.length+1,'song')}`)}},{l:'No thanks'}],`<p>${plural(others.length,'other song')} ${others.length===1?'shows':'show'} "${esc(t.artist)}" as the title.</p>`);
 }
 function confirmDel(id){
   const t=byId.get(id);
@@ -458,7 +468,11 @@ $('file').addEventListener('change',async e=>{
     const [tag,dur]=await Promise.all([readTags(blob),readDur(blob)]);
     const base=f.name.replace(/\.[^.]+$/,'').replace(/_/g,' ').trim();
     let title=tag.title,artist=tag.artist;
-    if(!title){const m=base.split(' - ');if(m.length>1&&!artist){artist=m[0].trim();title=m.slice(1).join(' - ').trim()}else title=base}
+    if(!title){const m=base.split(' - ');if(m.length>1&&!artist){
+      // Files are usually named "Song - Artist"; flip only if the first part is an artist already in the library
+      const a=m[0].trim(),b=m.slice(1).join(' - ').trim(),known=new Set(tracks.map(x=>(x.artist||'').toLowerCase()).filter(Boolean));
+      if(known.has(a.toLowerCase())&&!known.has(b.toLowerCase())){artist=a;title=b}else{title=a;artist=b}
+    }else title=base}
     const t={id:uid(),sig,title:title||'Untitled',artist:artist||'',album:tag.album||'',dur,added:Date.now(),blob,art:tag.art||null};
     try{await tx('tracks','readwrite',s=>s.put(t));tracks.push(t);sigs.add(sig);added++}
     catch{toast('Phone storage is full, so adding stopped');index();render();return}
