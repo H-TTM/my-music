@@ -340,7 +340,7 @@ async function delTrack(id){
   const cur=curT()?.id,oldI=order[pos];
   if(queue.includes(id)){
     queue=queue.filter(x=>x!==id);
-    if(!queue.length){au.pause();au.removeAttribute('src');au.load();order=[];pos=0;showNow()}
+    if(!queue.length){stop();au.removeAttribute('src');au.load();order=[];pos=0;showNow()}
     else if(cur===id){au.pause();buildOrder(Math.min(oldI,queue.length-1));playCur(false)}
     else{const was=!au.paused;const ct=au.currentTime;buildOrder(queue.indexOf(cur));if(was){}au.currentTime=ct}
   }
@@ -390,7 +390,8 @@ function playNext(id){
   queue.push(id);order.splice(pos+1,0,queue.length-1);saveSes();toast('Playing next');
 }
 function skip(s){if(!curT())return;const d=isFinite(au.duration)?au.duration:Infinity;au.currentTime=Math.max(0,Math.min(d-0.3,au.currentTime+s))}
-function togglePlay(){if(!curT())return;if(au.paused)au.play().catch(()=>{});else au.pause()}
+let want=false;const stop=()=>{want=false;au.pause()};
+function togglePlay(){if(!curT())return;if(au.paused)au.play().catch(()=>{});else stop()}
 function showNow(){
   const t=curT();
   if(!t){$('mini').classList.add('hide');closeNp();mark();return}
@@ -415,7 +416,11 @@ function modes(){
 let lastSave=0;
 function saveSes(){saveMeta('ses',queue.length?{queue,order,pos,src,t:au.currentTime||0}:null)}
 
-au.addEventListener('play',setPlay);au.addEventListener('pause',()=>{setPlay();saveSes()});
+au.addEventListener('play',()=>{want=true;setPlay()});
+au.addEventListener('pause',()=>{setPlay();saveSes();
+  // If the phone paused us in the background (not you), try to carry on
+  if(want&&document.hidden&&!au.ended)setTimeout(()=>{if(want&&au.paused)au.play().catch(()=>{})},400)});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&want&&au.paused&&!au.ended)au.play().catch(()=>{})});
 au.addEventListener('ended',()=>{if(set.repeat==='one'){au.currentTime=0;au.play().catch(()=>{})}else next(true)});
 au.addEventListener('error',()=>{if(au.getAttribute('src'))toast("This file can't be played on this phone")});
 const sk=$('seek');let drag=false;
@@ -443,7 +448,7 @@ $('bBack').onclick=()=>skip(-10);$('bFwd').onclick=()=>skip(10);
 $('bShuf').onclick=()=>{const ci=order[pos]??0;set.shuffle=!set.shuffle;if(queue.length)buildOrder(ci);saveSet();modes();saveSes();toast(set.shuffle?'Shuffle on':'Shuffle off')};
 $('bRep').onclick=()=>{set.repeat={off:'all',all:'one',one:'off'}[set.repeat]||'off';saveSet();modes();toast({off:'Repeat off',all:'Repeat all',one:'Repeat this song'}[set.repeat])};
 if('mediaSession' in navigator){
-  const h={play:()=>au.play().catch(()=>{}),pause:()=>au.pause(),previoustrack:prev,nexttrack:()=>next(false),seekbackward:d=>skip(-((d&&d.seekOffset)||10)),seekforward:d=>skip((d&&d.seekOffset)||10),seekto:d=>{if(d&&isFinite(d.seekTime))au.currentTime=d.seekTime}};
+  const h={play:()=>au.play().catch(()=>{}),pause:stop,previoustrack:prev,nexttrack:()=>next(false),seekbackward:d=>skip(-((d&&d.seekOffset)||10)),seekforward:d=>skip((d&&d.seekOffset)||10),seekto:d=>{if(d&&isFinite(d.seekTime))au.currentTime=d.seekTime}};
   for(const k in h)try{navigator.mediaSession.setActionHandler(k,h[k])}catch{}
 }
 
