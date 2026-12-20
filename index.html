@@ -341,7 +341,7 @@ async function delTrack(id){
   if(queue.includes(id)){
     queue=queue.filter(x=>x!==id);
     if(!queue.length){stop();au.removeAttribute('src');au.load();order=[];pos=0;showNow()}
-    else if(cur===id){au.pause();buildOrder(Math.min(oldI,queue.length-1));playCur(false)}
+    else if(cur===id){stop();buildOrder(Math.min(oldI,queue.length-1));playCur(false)}
     else{const was=!au.paused;const ct=au.currentTime;buildOrder(queue.indexOf(cur));if(was){}au.currentTime=ct}
   }
   try{await tx('tracks','readwrite',s=>s.delete(id))}catch{}
