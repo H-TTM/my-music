@@ -1,6 +1,6 @@
 // Keeps the app itself on the phone so it opens with no connection.
 // Your songs are stored separately (IndexedDB) and never touch the network.
-const CACHE = 'my-music-v3';
+const CACHE = 'my-music-v4';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'jsmediatags.min.js',
   'icon-192.png', 'icon-512.png', 'icon-maskable.png', 'apple-touch-icon.png',
   'fonts/outfit-latin-400-normal.woff2', 'fonts/outfit-latin-600-normal.woff2', 'fonts/outfit-latin-700-normal.woff2'];

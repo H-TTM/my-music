@@ -184,7 +184,7 @@ const saveSet=()=>saveMeta('set',set);
 /* ---------- state ---------- */
 let tracks=[],byId=new Map(),lists=[],set={shuffle:false,repeat:'off'};
 let view='songs',plView=null,q='';
-let queue=[],order=[],pos=0,src='',curUrl=null;
+let queue=[],order=[],pos=0,src='';
 const au=$('au');
 const artCache=new Map();
 const artUrl=t=>{if(!t||!t.art)return null;let u=artCache.get(t.id);if(!u){u=URL.createObjectURL(t.art);artCache.set(t.id,u)}return u};
@@ -364,12 +364,28 @@ function playFrom(ids,start,name,shuf){
   if(start<0)start=Math.floor(Math.random()*queue.length);
   buildOrder(start);playCur(true);
 }
+// Songs are copied into memory before playing (and the next one is pre-loaded),
+// so playback doesn't depend on reading phone storage while the app is in the background.
+const mem=new Map();
+async function memUrl(t){
+  if(mem.has(t.id))return mem.get(t.id);
+  const b=new Blob([await t.blob.arrayBuffer()],{type:t.blob.type||'audio/mpeg'}),u=URL.createObjectURL(b);
+  mem.set(t.id,u);return u;
+}
+function nextT(){
+  if(set.repeat==='one'||!queue.length)return null;
+  if(pos+1<order.length)return byId.get(queue[order[pos+1]]);
+  return set.repeat==='all'&&!set.shuffle?byId.get(queue[order[0]]):null;
+}
+function prune(keep){for(const[id,u]of mem)if(!keep.includes(id)){URL.revokeObjectURL(u);mem.delete(id)}}
 async function playCur(go){
   const t=curT();if(!t)return;
-  if(curUrl)URL.revokeObjectURL(curUrl);
-  curUrl=URL.createObjectURL(t.blob);au.src=curUrl;
   showNow();
+  let u;try{u=await memUrl(t)}catch{u=URL.createObjectURL(t.blob)}
+  if(curT()!==t)return;
+  au.src=u;
   if(go){try{await au.play()}catch{}saveSes()}
+  const n=nextT();prune([t.id,n&&n.id]);if(n)memUrl(n).catch(()=>{});
 }
 function next(auto){
   if(!queue.length)return;
